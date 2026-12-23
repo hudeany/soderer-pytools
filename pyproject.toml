@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "soderer-pytools"
+# Only used for local builds. Will be replaced by the version of the tag
+version = "1.0.0"
+description = "Reusable Python utilities for terminal applications: dialogs, menus, text tables, connectors and more"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+authors = [{ name = "Andreas Soderer" }]
+# The base package needs no other libraries. Modules with external libraries are covered by the extras below.
+dependencies = []
+
+[project.optional-dependencies]
+# utilities.CryptoUtilities
+crypto = ["cryptography"]
+# utilities.SshUtilities, utilities.CredentialsStore
+ssh = ["paramiko", "cryptography"]
+# connector.GitConnector_Local, utilities.VersionHistory
+git = ["GitPython"]
+# connector.GitHubConnector
+github = ["PyGithub>=2.1.1"]
+all = ["soderer-pytools[crypto,ssh,git,github]"]
+
+[project.urls]
+Homepage = "https://github.com/hudeany/soderer-pytools"
+
+[tool.setuptools.packages.find]
+where = ["src"]
