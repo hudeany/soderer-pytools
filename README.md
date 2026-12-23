@@ -47,19 +47,6 @@ Use the sources of this project directly in another project, without building a 
 python -m pip install -e "../soderer-pytools[all]"
 ```
 
-## Release
-
-Releases are created by BuildAndPublish:
-
-1. Commit all changes and push them to GitHub
-2. Execute `python BuildAndPublish.py -cmd QuickRelease soderer-pytools`
-
-This creates the next version tag, builds the wheel file, attaches it to a new GitHub release and adds it to the index file on soderer.de.
-
-The version is taken from the tag. The `version` in `pyproject.toml` is only used for local builds and does not need to be changed for a release.
-
-To build a wheel file locally without a release, execute `python build_wheel.py`. It creates the file in `dist` and needs the module `build` (`python -m pip install build`).
-
 ## License
 
 MIT, see [LICENSE.txt](LICENSE.txt)
