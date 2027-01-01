@@ -6,7 +6,7 @@ Reusable Python utilities for terminal applications.
 |---|---|
 | `soderer_pytools.dialog` | Terminal dialogs for questions, option lists and file selection |
 | `soderer_pytools.texttable` | Text tables with borders, alignment and colors |
-| `soderer_pytools.utilities` | Menus, versions, colors, credentials store, crypto, SSH, Maven, Python packaging and general helpers |
+| `soderer_pytools.utilities` | Menus, versions, colors, credentials store, crypto, SSH, Maven, Python packaging, Rust builds and general helpers |
 | `soderer_pytools.connector` | GitHub, Git, Subversion, FTP, Nextcloud and Maven Central |
 
 Needs Python 3.10 or higher.
