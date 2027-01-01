@@ -15,10 +15,11 @@ SUPPORTED_TARGETS = {
 
 def findRustExecutable(executableName):
 	"""
-	Returns the full path of "cargo" or "rustc", or None if not found.
-	The installation directory of rustup is only part of PATH in login shells, so it is searched, too.
+	Returns the full path of an executable of the Rust installation, e.g. "cargo" or "rustc", or None if not found.
+	The installation directory of rustup is searched first, because it is only part of PATH in login shells
+	and another Rust installation in PATH (e.g. by apt) may not support the needed targets.
 	"""
-	return Utilities.findExecutable(executableName) or Utilities.findExecutable(executableName, os.path.join(Utilities.getUserHome(), ".cargo"))
+	return Utilities.findExecutable(executableName, os.path.join(Utilities.getUserHome(), ".cargo")) or Utilities.findExecutable(executableName)
 
 def getRustVersion():
 	rustcExecutable = findRustExecutable("rustc")
@@ -41,27 +42,52 @@ def checkTargets(targets):
 
 def getMissingPrerequisites(targets, workingDirectory=None):
 	"""
-	Returns a list of texts describing what is missing on this system to build the given targets. The list is empty if everything is available.
+	Checks if everything needed to build the given targets is available on this system.
+	Returns None if nothing is missing, otherwise a text with the missing parts and the commands to install them on Debian or Ubuntu.
 	"""
 	checkTargets(targets)
 	if Utilities.isWindows():
-		return ["Rust projects can only be built on Linux"]
+		return "Rust projects can only be built on Linux"
 
-	missingPrerequisites = []
+	missingParts = []
+	missingPackages = []
 	for target in targets:
 		if Utilities.findExecutable(SUPPORTED_TARGETS[target]["linker"]) is None:
-			missingPrerequisites.append("Linker for " + target + " (sudo apt install " + SUPPORTED_TARGETS[target]["linkerPackage"] + ")")
+			missingParts.append("Linker for " + target)
+			missingPackages.append(SUPPORTED_TARGETS[target]["linkerPackage"])
 
 	rustcExecutable = findRustExecutable("rustc")
 	if rustcExecutable is None or findRustExecutable("cargo") is None:
-		missingPrerequisites.append("Rust (see https://rustup.rs)")
+		missingParts.append("Rust")
+		missingTargets = list(targets)
 	else:
-		for target in targets:
-			result = subprocess.run([rustcExecutable, "--print", "target-libdir", "--target", target], cwd=workingDirectory, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True)
-			# The path is also printed for targets which are not installed
-			if result.returncode != 0 or not os.path.isdir(result.stdout.strip()):
-				missingPrerequisites.append("Rust target " + target + " (rustup target add " + target + ")")
-	return missingPrerequisites
+		missingTargets = [target for target in targets if not _isTargetInstalled(rustcExecutable, target, workingDirectory)]
+		missingParts.extend("Rust target " + target for target in missingTargets)
+
+	if len(missingParts) == 0:
+		return None
+
+	commands = []
+	# A Rust installation without rustup (e.g. by apt) cannot install additional targets
+	rustupExecutable = findRustExecutable("rustup")
+	isRustupNeeded = len(missingTargets) > 0 and rustupExecutable is None
+	if isRustupNeeded and Utilities.findExecutable("curl") is None:
+		missingPackages.append("curl")
+	if len(missingPackages) > 0:
+		commands.append("sudo apt install " + " ".join(missingPackages))
+	if isRustupNeeded:
+		commands.append("curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh")
+	elif "Rust" in missingParts:
+		commands.append("\"" + rustupExecutable + "\" default stable")
+	if len(missingTargets) > 0:
+		# The full path is also usable before PATH was changed by a new login
+		commands.append("\"" + (rustupExecutable or "$HOME/.cargo/bin/rustup") + "\" target add " + " ".join(missingTargets))
+	return "Missing for Rust builds: " + ", ".join(missingParts) + "\nUse these commands for installation as user '" + Utilities.getCurrentUsername() + "':\n" + "\n".join("\t" + command for command in commands)
+
+def _isTargetInstalled(rustcExecutable, target, workingDirectory):
+	result = subprocess.run([rustcExecutable, "--print", "target-libdir", "--target", target], cwd=workingDirectory, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, text=True)
+	# The path is also printed for targets which are not installed
+	return result.returncode == 0 and os.path.isdir(result.stdout.strip())
 
 def getCargoVersion(version):
 	"""
