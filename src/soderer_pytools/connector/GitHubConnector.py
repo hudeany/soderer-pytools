@@ -46,6 +46,9 @@ def _callGitHubApiWithRetry(apiFunction, maxAttempts=4, initialDelaySeconds=2):
 	for attempt in range(1, maxAttempts + 1):
 		try:
 			return apiFunction()
+		except github.UnknownObjectException:
+			# Missing repository (404), a retry would not change the result
+			raise
 		except Exception as exception:
 			lastException = exception
 			if attempt == maxAttempts:
