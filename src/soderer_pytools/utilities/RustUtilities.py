@@ -119,6 +119,15 @@ def replaceProjectVersion(cargoTomlContent, version):
 		raise Exception("Missing entry 'version = \"...\"' in section '[package]' or '[workspace.package]' of Cargo.toml")
 	return "\n".join(lines)
 
+def runTests(projectDirectory):
+	"""
+	Runs all tests of the project on this system and raises an exception if any test fails or cannot be compiled.
+	The tests are only compiled for the local platform, so code for other targets is not tested.
+	"""
+	returnCode = subprocess.run([findRustExecutable("cargo"), "test"], cwd=projectDirectory, stdin=subprocess.DEVNULL).returncode
+	if returnCode != 0:
+		raise Exception("Cargo tests failed")
+
 def buildExecutables(projectDirectory, target):
 	"""
 	Builds the release version for the target and returns the paths of all created executables.
