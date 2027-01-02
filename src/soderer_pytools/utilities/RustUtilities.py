@@ -119,12 +119,34 @@ def replaceProjectVersion(cargoTomlContent, version):
 		raise Exception("Missing entry 'version = \"...\"' in section '[package]' or '[workspace.package]' of Cargo.toml")
 	return "\n".join(lines)
 
+def getBuildCacheDirectory():
+	"""
+	Directory for the compiled dependencies of all Rust projects. It is outside of the project directories, which are created anew for each build,
+	because otherwise all dependencies would be compiled again each time. It can be deleted at any time.
+	"""
+	return os.path.join(Utilities.getUserHome(), ".cache", "soderer-pytools", "rust-target")
+
+def _getCargoEnvironment():
+	environment = os.environ.copy()
+	# A directory defined by the user has priority
+	environment.setdefault("CARGO_TARGET_DIR", getBuildCacheDirectory())
+	# Incremental data is bound to the path of the project directory, so it would only fill the disk
+	environment["CARGO_INCREMENTAL"] = "0"
+	# Backtraces still contain line numbers, but the tests are linked faster and need less disk space
+	environment.setdefault("CARGO_PROFILE_DEV_DEBUG", "line-tables-only")
+	return environment
+
 def runTests(projectDirectory):
 	"""
 	Runs all tests of the project on this system and raises an exception if any test fails or cannot be compiled.
 	The tests are only compiled for the local platform, so code for other targets is not tested.
 	"""
-	returnCode = subprocess.run([findRustExecutable("cargo"), "test"], cwd=projectDirectory, stdin=subprocess.DEVNULL).returncode
+	environment = _getCargoEnvironment()
+	try:
+		returnCode = subprocess.run([findRustExecutable("cargo"), "test"], cwd=projectDirectory, env=environment, stdin=subprocess.DEVNULL).returncode
+	finally:
+		# Keep only the dependencies. The files of the project itself are not reusable, because its directory is a different one each time
+		subprocess.run([findRustExecutable("cargo"), "clean", "--workspace", "--profile", "dev"], cwd=projectDirectory, env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 	if returnCode != 0:
 		raise Exception("Cargo tests failed")
 
@@ -135,7 +157,7 @@ def buildExecutables(projectDirectory, target):
 	# Cargo reports the created files as JSON lines in stdout, progress and compiler messages are still shown via stderr
 	command = [findRustExecutable("cargo"), "build", "--release", "--target", target, "--message-format", "json-render-diagnostics"]
 	executables = []
-	with subprocess.Popen(command, cwd=projectDirectory, stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, encoding="UTF-8", errors="replace") as process:
+	with subprocess.Popen(command, cwd=projectDirectory, env=_getCargoEnvironment(), stdout=subprocess.PIPE, stdin=subprocess.DEVNULL, encoding="UTF-8", errors="replace") as process:
 		for line in process.stdout:
 			if line.startswith("{"):
 				message = json.loads(line)
